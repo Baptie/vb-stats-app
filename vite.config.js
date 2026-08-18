@@ -11,11 +11,11 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
-        name: "App Volleyball — Club",
-        short_name: "VolleyStats",
+        name: "VB Stats",
+        short_name: "VB Stats",
         description: "Saisie et analyse des statistiques de volleyball",
-        theme_color: "#3b5bdb",
-        background_color: "#f4f4f2",
+        theme_color: "#0a0e14",
+        background_color: "#0a0e14",
         display: "standalone",
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },

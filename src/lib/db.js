@@ -6,7 +6,11 @@ import Dexie from "dexie";
 export const db = new Dexie("volleyApp");
 
 db.version(1).stores({
-  // "id" = UUID généré côté client (le même qui sera envoyé à Supabase),
-  // "synced" = 0 tant que l'action n'est pas confirmée par le serveur.
-  actions: "id, setId, synced, horodatageClient",
+  // "id" = UUID généré côté client (le même qui sera envoyé à Supabase, ce
+  // qui rend la synchro idempotente en cas de retry). "synced" = 0 tant que
+  // l'action n'est pas confirmée par le serveur. Les autres champs stockés
+  // (club_id, joueur_id, fondamental, resultat, qualite, zone,
+  // numero_rotation, sync_error) reprennent les colonnes de la table
+  // Supabase "actions" et n'ont pas besoin d'être indexés.
+  actions: "id, set_id, synced, horodatage_client",
 });

@@ -1,4 +1,4 @@
-# App Volleyball — Club (V1)
+# VB Stats (V1)
 
 Squelette du projet React/Vite connecté à l'instance Supabase self-hostée sur le VPS OVH.
 
