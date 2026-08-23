@@ -273,225 +273,231 @@ export default function SaisieLive({ currentMatch, profile, onMatchEnded }) {
         </div>
       )}
 
-      {/* Score en direct */}
-      <div className="bg-ink-surface border border-ink-border rounded-lg p-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <button onClick={() => ajusterScore("equipe", -1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
-            <Minus size={12} />
-          </button>
-          <span className="text-2xl font-bold text-ink-text w-8 text-center">{scoreEquipe}</span>
-          <button onClick={() => ajusterScore("equipe", 1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
-            <Plus size={12} />
-          </button>
-        </div>
-        <div className="text-[10px] text-ink-muted text-center px-2">
-          <div>Set {setNumero}</div>
-          <div className="text-ink-faint">vs {adversaire || "Adversaire"}</div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => ajusterScore("adversaire", -1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
-            <Minus size={12} />
-          </button>
-          <span className="text-2xl font-bold text-ink-text w-8 text-center">{scoreAdversaire}</span>
-          <button onClick={() => ajusterScore("adversaire", 1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
-            <Plus size={12} />
-          </button>
-        </div>
-      </div>
-
-      {/* Service / rotation */}
-      <div className="flex items-center justify-between text-[11px] text-ink-muted px-1">
-        <div className="flex items-center gap-1.5">
-          <span>Service :</span>
-          {notreService === null ? (
-            <span className="flex gap-1">
-              <button onClick={() => setNotreService(true)} className="px-2 py-0.5 rounded bg-ink-surface2 hover:bg-ink-border text-ink-text font-medium transition-colors">Nous</button>
-              <button onClick={() => setNotreService(false)} className="px-2 py-0.5 rounded bg-ink-surface2 hover:bg-ink-border text-ink-text font-medium transition-colors">Eux</button>
-            </span>
-          ) : (
-            <button
-              onClick={() => setNotreService((s) => !s)}
-              className="font-semibold"
-              style={{ color: notreService ? "#4ade80" : "#f87171" }}
-              title="Corriger si besoin"
-            >
-              {notreService ? "Nous" : "Eux"}
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <button onClick={() => setRemplacementOuvert((o) => !o)} className="flex items-center gap-1 hover:text-ink-text transition-colors" title="Remplacer un joueur">
-            <Repeat2 size={11} /> Remplacement
-          </button>
-          <button onClick={tourner} className="flex items-center gap-1 hover:text-ink-text transition-colors" title="Forcer une rotation">
-            <RotateCw size={11} /> Rotation {numeroRotation}
-          </button>
-        </div>
-      </div>
-
-      {remplacementOuvert && (
-        <div className="bg-ink-surface border border-ink-border rounded-lg p-3 space-y-2 animate-fadeIn">
-          <p className="text-[10px] uppercase tracking-wide text-ink-muted">Remplacement</p>
-          <div className="flex items-center gap-2">
-            <select value={sortant} onChange={(e) => setSortant(e.target.value)} className="flex-1 text-sm bg-ink-surface2 border border-ink-border rounded-md px-2 py-1.5 text-ink-text">
-              <option value="">Joueur sortant</option>
-              {rotation.map((r) => (
-                <option key={r.joueur_id} value={r.joueur_id}>#{r.numero_maillot} {r.nom} (Z{r.zone})</option>
-              ))}
-            </select>
-            <select value={entrant} onChange={(e) => setEntrant(e.target.value)} className="flex-1 text-sm bg-ink-surface2 border border-ink-border rounded-md px-2 py-1.5 text-ink-text">
-              <option value="">Joueur entrant</option>
-              {banc.map((j) => (
-                <option key={j.id} value={j.id}>#{j.numero_maillot} {j.nom}</option>
-              ))}
-            </select>
-          </div>
-          <button
-            onClick={remplacer}
-            disabled={!sortant || !entrant}
-            className="w-full py-2 rounded-md text-sm font-semibold bg-accent hover:bg-accent-hover text-[#04202a] transition-colors disabled:opacity-50"
-          >
-            Confirmer le remplacement
-          </button>
-        </div>
-      )}
-
-      <Court assignments={assignmentsByZone} onSelect={choisirJoueur} selectedZone={joueurSelectionne?.zone} />
-
-      <div
-        className="rounded-2xl p-4 min-h-[136px]"
-        style={{
-          background: "rgba(19,26,36,0.75)",
-          backdropFilter: "blur(14px)",
-          border: "1px solid rgba(255,255,255,0.08)",
-          boxShadow: "0 4px 24px -8px rgba(0,0,0,0.4)",
-        }}
-      >
-        {!joueurId && (
-          <p className="text-xs text-ink-muted text-center py-6">Touche un joueur sur le terrain pour commencer.</p>
-        )}
-
-        {joueurId && (
-          <div className="space-y-3">
+      <div className="lg:grid lg:grid-cols-[300px_1fr] lg:gap-6 lg:items-start">
+        <div className="space-y-4">
+          {/* Score en direct */}
+          <div className="bg-ink-surface border border-ink-border rounded-lg p-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              {fondamental && (
-                <button onClick={retour} className="text-ink-faint hover:text-ink-text transition-colors">
-                  <ChevronLeft size={16} />
+              <button onClick={() => ajusterScore("equipe", -1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
+                <Minus size={12} />
+              </button>
+              <span className="text-2xl font-bold text-ink-text w-8 text-center">{scoreEquipe}</span>
+              <button onClick={() => ajusterScore("equipe", 1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
+                <Plus size={12} />
+              </button>
+            </div>
+            <div className="text-[10px] text-ink-muted text-center px-2">
+              <div>Set {setNumero}</div>
+              <div className="text-ink-faint">vs {adversaire || "Adversaire"}</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => ajusterScore("adversaire", -1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
+                <Minus size={12} />
+              </button>
+              <span className="text-2xl font-bold text-ink-text w-8 text-center">{scoreAdversaire}</span>
+              <button onClick={() => ajusterScore("adversaire", 1)} className="w-6 h-6 rounded-full bg-ink-surface2 border border-ink-border flex items-center justify-center text-ink-muted hover:text-ink-text transition-colors">
+                <Plus size={12} />
+              </button>
+            </div>
+          </div>
+
+          {/* Service / rotation */}
+          <div className="flex items-center justify-between text-[11px] text-ink-muted px-1">
+            <div className="flex items-center gap-1.5">
+              <span>Service :</span>
+              {notreService === null ? (
+                <span className="flex gap-1">
+                  <button onClick={() => setNotreService(true)} className="px-2 py-0.5 rounded bg-ink-surface2 hover:bg-ink-border text-ink-text font-medium transition-colors">Nous</button>
+                  <button onClick={() => setNotreService(false)} className="px-2 py-0.5 rounded bg-ink-surface2 hover:bg-ink-border text-ink-text font-medium transition-colors">Eux</button>
+                </span>
+              ) : (
+                <button
+                  onClick={() => setNotreService((s) => !s)}
+                  className="font-semibold"
+                  style={{ color: notreService ? "#4ade80" : "#f87171" }}
+                  title="Corriger si besoin"
+                >
+                  {notreService ? "Nous" : "Eux"}
                 </button>
               )}
-              <button onClick={() => setJoueurId(null)} className="text-[11px] text-ink-muted hover:text-ink-text hover:underline transition-colors">
-                #{joueurSelectionne?.numero_maillot} {joueurSelectionne?.nom}
-              </button>
-              {fondamental && <span className="text-[11px] text-ink-faint">— {fondamental}</span>}
-              {zoneCible > 0 && <span className="text-[11px] text-ink-faint">→ Z{zoneCible}</span>}
             </div>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setRemplacementOuvert((o) => !o)} className="flex items-center gap-1 hover:text-ink-text transition-colors" title="Remplacer un joueur">
+                <Repeat2 size={11} /> Remplacement
+              </button>
+              <button onClick={tourner} className="flex items-center gap-1 hover:text-ink-text transition-colors" title="Forcer une rotation">
+                <RotateCw size={11} /> Rotation {numeroRotation}
+              </button>
+            </div>
+          </div>
 
-            <div className="overflow-hidden">
-              <div
-                className="flex"
-                style={{
-                  width: "300%",
-                  transform: `translateX(-${panelIndex * 33.333}%)`,
-                  transition: "transform 320ms cubic-bezier(0.32, 0.72, 0, 1)",
-                }}
+          {remplacementOuvert && (
+            <div className="bg-ink-surface border border-ink-border rounded-lg p-3 space-y-2 animate-fadeIn">
+              <p className="text-[10px] uppercase tracking-wide text-ink-muted">Remplacement</p>
+              <div className="flex items-center gap-2">
+                <select value={sortant} onChange={(e) => setSortant(e.target.value)} className="flex-1 text-sm bg-ink-surface2 border border-ink-border rounded-md px-2 py-1.5 text-ink-text">
+                  <option value="">Joueur sortant</option>
+                  {rotation.map((r) => (
+                    <option key={r.joueur_id} value={r.joueur_id}>#{r.numero_maillot} {r.nom} (Z{r.zone})</option>
+                  ))}
+                </select>
+                <select value={entrant} onChange={(e) => setEntrant(e.target.value)} className="flex-1 text-sm bg-ink-surface2 border border-ink-border rounded-md px-2 py-1.5 text-ink-text">
+                  <option value="">Joueur entrant</option>
+                  {banc.map((j) => (
+                    <option key={j.id} value={j.id}>#{j.numero_maillot} {j.nom}</option>
+                  ))}
+                </select>
+              </div>
+              <button
+                onClick={remplacer}
+                disabled={!sortant || !entrant}
+                className="w-full py-2 rounded-md text-sm font-semibold bg-accent hover:bg-accent-hover text-[#04202a] transition-colors disabled:opacity-50"
               >
-                <div className="flex" style={{ width: "33.333%" }}>
-                  {FONDAMENTAUX.map((f) => (
-                    <CercleAction key={f.key} label={f.key} icon={f.icon} onClick={() => setFondamental(f.key)} />
-                  ))}
-                </div>
-                <div className="flex items-center justify-center" style={{ width: "33.333%" }}>
-                  {besoinZoneCible && (
-                    <div className="w-full max-w-[170px] space-y-1.5">
-                      <CourtShell
-                        flip={fondamental === "Service"}
-                        zoneBackground={() => "transparent"}
-                        renderZone={(zone) => (
-                          <button
-                            type="button"
-                            onClick={() => setZoneCible(zone)}
-                            className="absolute inset-0 flex items-center justify-center hover:bg-white/10 transition-colors"
-                          >
-                            <span className="text-lg font-bold text-white" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.35)" }}>
-                              {zone}
-                            </span>
-                          </button>
-                        )}
-                      />
-                      <button onClick={() => setZoneCible(-1)} className="w-full text-[10px] text-ink-muted hover:text-ink-text transition-colors">
-                        Non vu / pas renseigné
-                      </button>
-                    </div>
+                Confirmer le remplacement
+              </button>
+            </div>
+          )}
+
+          <Court assignments={assignmentsByZone} onSelect={choisirJoueur} selectedZone={joueurSelectionne?.zone} />
+        </div>
+
+        <div className="space-y-4 mt-4 lg:mt-0">
+          <div
+            className="rounded-2xl p-4 min-h-[136px]"
+            style={{
+              background: "rgba(19,26,36,0.75)",
+              backdropFilter: "blur(14px)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              boxShadow: "0 4px 24px -8px rgba(0,0,0,0.4)",
+            }}
+          >
+            {!joueurId && (
+              <p className="text-xs text-ink-muted text-center py-6">Touche un joueur sur le terrain pour commencer.</p>
+            )}
+
+            {joueurId && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  {fondamental && (
+                    <button onClick={retour} className="text-ink-faint hover:text-ink-text transition-colors">
+                      <ChevronLeft size={16} />
+                    </button>
                   )}
+                  <button onClick={() => setJoueurId(null)} className="text-[11px] text-ink-muted hover:text-ink-text hover:underline transition-colors">
+                    #{joueurSelectionne?.numero_maillot} {joueurSelectionne?.nom}
+                  </button>
+                  {fondamental && <span className="text-[11px] text-ink-faint">— {fondamental}</span>}
+                  {zoneCible > 0 && <span className="text-[11px] text-ink-faint">→ Z{zoneCible}</span>}
                 </div>
-                <div className="flex" style={{ width: "33.333%" }}>
-                  {fondamentalCourant?.resultats.map((r) => (
-                    <CercleAction
-                      key={r.label}
-                      label={r.label}
-                      background={NIVEAU_COULEUR[r.niveau]}
-                      onClick={() => enregistrer(r)}
-                    />
-                  ))}
+
+                <div className="overflow-hidden">
+                  <div
+                    className="flex"
+                    style={{
+                      width: "300%",
+                      transform: `translateX(-${panelIndex * 33.333}%)`,
+                      transition: "transform 320ms cubic-bezier(0.32, 0.72, 0, 1)",
+                    }}
+                  >
+                    <div className="flex" style={{ width: "33.333%" }}>
+                      {FONDAMENTAUX.map((f) => (
+                        <CercleAction key={f.key} label={f.key} icon={f.icon} onClick={() => setFondamental(f.key)} />
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-center" style={{ width: "33.333%" }}>
+                      {besoinZoneCible && (
+                        <div className="w-full max-w-[170px] space-y-1.5">
+                          <CourtShell
+                            flip={fondamental === "Service"}
+                            zoneBackground={() => "transparent"}
+                            renderZone={(zone) => (
+                              <button
+                                type="button"
+                                onClick={() => setZoneCible(zone)}
+                                className="absolute inset-0 flex items-center justify-center hover:bg-white/10 transition-colors"
+                              >
+                                <span className="text-lg font-bold text-white" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.35)" }}>
+                                  {zone}
+                                </span>
+                              </button>
+                            )}
+                          />
+                          <button onClick={() => setZoneCible(-1)} className="w-full text-[10px] text-ink-muted hover:text-ink-text transition-colors">
+                            Non vu / pas renseigné
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex" style={{ width: "33.333%" }}>
+                      {fondamentalCourant?.resultats.map((r) => (
+                        <CercleAction
+                          key={r.label}
+                          label={r.label}
+                          background={NIVEAU_COULEUR[r.niveau]}
+                          onClick={() => enregistrer(r)}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
+            )}
+          </div>
+
+          <div className="bg-ink-surface border border-ink-border rounded-lg p-4">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[10px] uppercase tracking-wide text-ink-muted">Dernières actions</p>
+              {actionsDuSet.length > 0 && (
+                <button onClick={annulerDerniere} className="flex items-center gap-1 text-[11px] text-ink-muted hover:text-red-400 transition-colors">
+                  <Undo2 size={12} /> Annuler la dernière
+                </button>
+              )}
             </div>
+            {actionsDuSet.length === 0 && <p className="text-xs text-ink-muted">Aucune action saisie pour ce set.</p>}
+            <ul className="space-y-1">
+              {actionsDuSet.slice(0, 8).map((a) => {
+                const j = rotation.find((r) => r.joueur_id === a.joueur_id);
+                const Icon = FONDAMENTAL_PAR_CLE[a.fondamental]?.icon;
+                const niveau = FONDAMENTAL_PAR_CLE[a.fondamental]?.resultats.find((r) => r.label === a.resultat)?.niveau;
+                return (
+                  <li key={a.id} className="flex items-center justify-between text-xs px-1 py-1">
+                    <span className="flex items-center gap-1.5 text-ink-text">
+                      {Icon && <Icon size={12} className="text-ink-muted shrink-0" />}
+                      #{j?.numero_maillot ?? "?"} {j?.nom ?? ""} — {a.fondamental} —{" "}
+                      <span className="inline-flex items-center gap-1">
+                        {niveau && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: NIVEAU_COULEUR[niveau] }} />}
+                        {a.resultat}
+                      </span>
+                    </span>
+                    {a.synced ? <Cloud size={12} className="text-accent shrink-0" /> : <Cloud size={12} className="text-ink-faint shrink-0" />}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        )}
-      </div>
 
-      <div className="bg-ink-surface border border-ink-border rounded-lg p-4">
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-[10px] uppercase tracking-wide text-ink-muted">Dernières actions</p>
-          {actionsDuSet.length > 0 && (
-            <button onClick={annulerDerniere} className="flex items-center gap-1 text-[11px] text-ink-muted hover:text-red-400 transition-colors">
-              <Undo2 size={12} /> Annuler la dernière
+          <div className="flex items-center justify-between">
+            <button
+              onClick={setSuivant}
+              disabled={changementSet}
+              className="flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink-text transition-colors disabled:opacity-50"
+            >
+              <SkipForward size={13} /> {changementSet ? "Création du set..." : "Set suivant"}
             </button>
-          )}
-        </div>
-        {actionsDuSet.length === 0 && <p className="text-xs text-ink-muted">Aucune action saisie pour ce set.</p>}
-        <ul className="space-y-1">
-          {actionsDuSet.slice(0, 8).map((a) => {
-            const j = rotation.find((r) => r.joueur_id === a.joueur_id);
-            const Icon = FONDAMENTAL_PAR_CLE[a.fondamental]?.icon;
-            const niveau = FONDAMENTAL_PAR_CLE[a.fondamental]?.resultats.find((r) => r.label === a.resultat)?.niveau;
-            return (
-              <li key={a.id} className="flex items-center justify-between text-xs px-1 py-1">
-                <span className="flex items-center gap-1.5 text-ink-text">
-                  {Icon && <Icon size={12} className="text-ink-muted shrink-0" />}
-                  #{j?.numero_maillot ?? "?"} {j?.nom ?? ""} — {a.fondamental} —{" "}
-                  <span className="inline-flex items-center gap-1">
-                    {niveau && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: NIVEAU_COULEUR[niveau] }} />}
-                    {a.resultat}
-                  </span>
-                </span>
-                {a.synced ? <Cloud size={12} className="text-accent shrink-0" /> : <Cloud size={12} className="text-ink-faint shrink-0" />}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
 
-      <div className="flex items-center justify-between">
-        <button
-          onClick={setSuivant}
-          disabled={changementSet}
-          className="flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink-text transition-colors disabled:opacity-50"
-        >
-          <SkipForward size={13} /> {changementSet ? "Création du set..." : "Set suivant"}
-        </button>
-
-        {!confirmerFin ? (
-          <button onClick={() => setConfirmerFin(true)} className="flex items-center gap-1.5 text-xs text-ink-muted hover:text-red-400 transition-colors">
-            <Flag size={13} /> Terminer le match
-          </button>
-        ) : (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-ink-muted">Terminer le match ?</span>
-            <button onClick={terminerMatch} className="font-semibold text-white px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-500 transition-colors">Oui</button>
-            <button onClick={() => setConfirmerFin(false)} className="text-ink-muted hover:text-ink-text px-2.5 py-1 transition-colors">Annuler</button>
+            {!confirmerFin ? (
+              <button onClick={() => setConfirmerFin(true)} className="flex items-center gap-1.5 text-xs text-ink-muted hover:text-red-400 transition-colors">
+                <Flag size={13} /> Terminer le match
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-ink-muted">Terminer le match ?</span>
+                <button onClick={terminerMatch} className="font-semibold text-white px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-500 transition-colors">Oui</button>
+                <button onClick={() => setConfirmerFin(false)} className="text-ink-muted hover:text-ink-text px-2.5 py-1 transition-colors">Annuler</button>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

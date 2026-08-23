@@ -1,6 +1,6 @@
 # Fiche MCO — Application vb-stats (statistiques volley-ball)
 
-*Dernière mise à jour : 18/08/2026*
+*Dernière mise à jour : 23/08/2026 — v1.0*
 
 > Cette fiche recense les informations essentielles pour maintenir en condition opérationnelle (MCO) l'application. Les identifiants et mots de passe ne figurent volontairement pas dans ce document — ils doivent être stockés dans un gestionnaire de secrets (coffre-fort type Bitwarden/1Password, ou secrets GitHub Actions).
 
@@ -93,15 +93,31 @@ cd <nom-du-repo>
 # Installer les dépendances (package-lock.json doit être présent/à jour)
 npm install
 
-# Configurer les variables d'environnement
+# Démarrer Supabase en local (CLI, stack Docker complète : Postgres, Auth,
+# PostgREST, Edge Functions runtime...). Rejoue automatiquement toutes les
+# migrations de supabase/migrations/ puis supabase/seed.sql (jeu de données
+# de test, idempotent — ON CONFLICT DO NOTHING).
+npx supabase start
+
+# Configurer les variables d'environnement (URL/clé anon affichées par
+# `supabase start`, ou `npx supabase status`)
 cp .env.example .env
 # → renseigner les URLs Supabase (avec http:// ou https:// obligatoirement)
 
 # Lancer le serveur de dev Vite
 npm run dev
+
+# Pour tester la création/suppression de comptes depuis le panel admin, il
+# faut aussi servir l'Edge Function en local (terminal séparé) :
+npx supabase functions serve admin-users --no-verify-jwt
 ```
 
-*À vérifier/compléter selon le repo réel : nom exact des scripts npm, éventuel besoin de lancer Supabase en local via `docker compose up`, ports utilisés.*
+⚠️ **Ne jamais lancer `supabase db reset` sans vérifier d'abord que le schéma
+de base (tables + fonctions `my_role()`/`my_club_id()`) est bien capturé dans
+une migration trackée** (`supabase/migrations/20260817000000_base_schema.sql`).
+Un incident du 23/08/2026 a effacé la base locale de développement de cette
+façon — reconstruite depuis ce fichier + le seed, mais uniquement récupérable
+parce que ce schéma de base avait depuis été rétro-documenté.
 
 ### En production
 
@@ -147,31 +163,76 @@ systemctl status caddy
 
 ---
 
-## 6. Points de vigilance / bonnes pratiques retenues
+## 6. Base de données — migrations Supabase
+
+Le schéma est intégralement piloté par des migrations SQL trackées dans
+`supabase/migrations/` (rejouées dans l'ordre de leur préfixe de date), plus
+un jeu de données de démo idempotent dans `supabase/seed.sql`.
+
+**⚠️ Point d'attention critique :** contrairement à un projet Supabase créé
+proprement dès le départ, le schéma de base (tables `clubs`/`equipes`/
+`joueurs`/`matchs`/`sets`/`rotations`/`actions`/`profiles`/`saisons`, et les
+fonctions `my_role()`/`my_club_id()`) n'a été capturé dans une migration
+trackée (`20260817000000_base_schema.sql`) que rétroactivement, après un
+incident de perte de données locale le 23/08/2026 (`supabase db reset` avait
+échoué faute de cette migration). **En production, ce schéma de base existe
+déjà** (créé à la main lors du démarrage du projet) — la migration
+`20260817000000_base_schema.sql` ne doit donc **pas** être rejouée telle
+quelle sur la prod (elle recréerait des tables déjà existantes et échouerait).
+Voir la section "Mise à jour de la prod" ci-dessous : le script SQL de mise à
+jour prod part du principe que le schéma de base existe déjà et n'applique
+que les migrations postérieures.
+
+**Edge Function `admin-users`** (`supabase/functions/admin-users/`) : gère la
+création/suppression de comptes et la liste des comptes en attente
+d'attribution depuis le panel admin. Nécessite la clé `service_role` (jamais
+exposée au client) — fournie automatiquement à l'exécution par Supabase, pas
+besoin de la configurer manuellement. À déployer séparément du frontend :
+
+```bash
+npx supabase functions deploy admin-users --project-ref <ref-du-projet>
+```
+
+**Rôles applicatifs** (table `profiles.role`, contrainte CHECK) :
+- `admin` — accès total, tous les clubs
+- `gerant` — un seul par club (contrainte unique en base), gère tout son club
+- `coach` — équipe(s) coachée(s) via la table `coachs_equipes` (many-to-many : une équipe peut avoir plusieurs coachs, un compte peut coacher plusieurs équipes, y compris un compte par ailleurs `joueur`)
+- `joueur` — lecture seule, limitée à ses propres équipes/matchs
+
+Isolation vérifiée par tests RLS directs (simulation `SET ROLE authenticated`
++ `request.jwt.claims`) : un gérant ne voit jamais un autre club, un coach ou
+un joueur ne voient que les équipes auxquelles ils sont rattachés.
+
+---
+
+## 7. Points de vigilance / bonnes pratiques retenues
 
 - **RAM du VPS** : une valeur `free` faible dans les outputs Linux n'est pas alarmante en soi — c'est la colonne `available` qui reflète la mémoire réellement utilisable.
 - **Supabase (version récente)** : l'architecture remplace Kong par Envoy ; Supabase Studio est accessible sur le port **8000** (et non 3000 comme dans les anciennes versions).
 - **Variables d'environnement Supabase** : toujours préfixer par `http://` ou `https://`, sinon `ERR_INVALID_URL`.
 - **Idempotence offline** : les UUID sont générés côté client pour chaque action, ce qui permet une synchronisation Dexie.js ↔ Supabase idempotente (principe architectural clé pour le mode offline en gymnase sans wifi).
-- **Multi-tenancy (à venir)** : prévu via Row Level Security avec un `club_id` dénormalisé sur toutes les tables — non encore implémenté.
+- **Multi-tenancy** : implémenté via Row Level Security avec un `club_id` dénormalisé sur toutes les tables, plus le modèle de rôles décrit en section 6. Voir aussi le point d'attention sur `supabase db reset` en section 6.
+- **service_role et GRANTs** : le rôle `service_role` a l'attribut Postgres `BYPASSRLS` mais a quand même besoin des GRANTs standards sur les tables — sans ça, erreur "permission denied" malgré le contournement RLS (rencontré lors de la mise en place de l'Edge Function `admin-users`).
 
 ---
 
-## 7. État fonctionnel actuel (pour mémoire)
+## 8. État fonctionnel actuel (pour mémoire)
 
-| Écran | État |
+| Écran / fonctionnalité | État |
 |---|---|
-| Authentification | ✅ Fonctionnelle |
-| Préparation de match | ✅ Câblée sur données réelles Supabase |
-| Saisie live (SaisieLive) | 🚧 Stub — en attente du POC de synchronisation offline |
-| Analyse post-match | 🚧 Stub |
+| Authentification (connexion + inscription libre en attente de validation admin) | ✅ Fonctionnelle |
+| Préparation de match (rotation, postes, libéro) | ✅ Fonctionnelle |
+| Saisie live (offline-first via Dexie.js, sync idempotente, remplacements, multi-sets) | ✅ Fonctionnelle |
+| Analyse post-match (heatmaps par poste/zone, classements joueurs, efficacité par fondamental) | ✅ Fonctionnelle |
+| Gestion — panel admin multi-club (tous les clubs, tous les utilisateurs, comptes en attente) | ✅ Fonctionnelle |
+| Rôles & permissions (admin/gérant/coach/joueur, RLS) | ✅ Fonctionnelle |
+| Thème sombre + mise en page desktop (sidebar, colonnes) | ✅ Fonctionnelle |
 
 **Chantiers en cours / à venir :**
-- Résoudre le blocage SSH/CI-CD → premier déploiement automatisé réussi
-- POC de synchronisation offline (Dexie.js ↔ Supabase)
-- Implémentation des écrans Saisie Live et Analyse
+- Résoudre le blocage SSH/CI-CD → premier déploiement automatisé réussi (statut au 18/08/2026 : bloqué, à revérifier)
+- Déployer sur la prod l'ensemble des migrations + l'Edge Function `admin-users` (voir section 6 et le script SQL de mise à jour prod)
 - Configuration HTTPS complète (frontend + API)
-- Row Level Security multi-tenant (`club_id`)
+- Code-splitting du bundle frontend (avertissement build : chunk > 500 kB)
 
 ---
 

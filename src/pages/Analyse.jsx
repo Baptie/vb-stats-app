@@ -166,29 +166,31 @@ export default function Analyse() {
         </div>
       ) : (
         <>
-          {/* Overview — toujours visible en haut */}
-          <div className="bg-ink-surface border border-ink-border rounded-lg p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-ink-text">Vue d'ensemble</h3>
-              <button
-                onClick={() => setStatsOuvertes(true)}
-                className="flex items-center gap-1.5 text-xs font-medium bg-accent hover:bg-accent-hover text-[#04202a] px-3 py-1.5 rounded-md transition-colors"
-              >
-                <BarChart2 size={13} /> Statistiques globales
-              </button>
+          <div className="lg:grid lg:grid-cols-[1fr_1.4fr] lg:gap-6 lg:items-start">
+            {/* Overview — toujours visible en haut */}
+            <div className="bg-ink-surface border border-ink-border rounded-lg p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-ink-text">Vue d'ensemble</h3>
+                <button
+                  onClick={() => setStatsOuvertes(true)}
+                  className="flex items-center gap-1.5 text-xs font-medium bg-accent hover:bg-accent-hover text-[#04202a] px-3 py-1.5 rounded-md transition-colors"
+                >
+                  <BarChart2 size={13} /> Statistiques globales
+                </button>
+              </div>
+              <VueEnsemble bilan={bilan} matchs={matchs} />
             </div>
-            <VueEnsemble bilan={bilan} matchs={matchs} />
-          </div>
 
-          {/* Détail d'un match — toujours visible */}
-          <div className="bg-ink-surface border border-ink-border rounded-lg p-4">
-            <h3 className="text-sm font-semibold text-ink-text mb-3">Détail d'un match</h3>
-            <DetailMatch
-              key={equipeId}
-              matchs={matchs}
-              actions={actions}
-              zonePasseurInitialParSet={zonePasseurInitialParSet}
-            />
+            {/* Détail d'un match — toujours visible */}
+            <div className="bg-ink-surface border border-ink-border rounded-lg p-4 mt-4 lg:mt-0">
+              <h3 className="text-sm font-semibold text-ink-text mb-3">Détail d'un match</h3>
+              <DetailMatch
+                key={equipeId}
+                matchs={matchs}
+                actions={actions}
+                zonePasseurInitialParSet={zonePasseurInitialParSet}
+              />
+            </div>
           </div>
 
           {statsOuvertes && (
