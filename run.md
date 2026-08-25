@@ -280,7 +280,8 @@ GoTrue monté sur le conteneur).
 
 **Chantiers en cours / à venir :**
 - Résoudre le blocage SSH/CI-CD → premier déploiement automatisé réussi (statut au 18/08/2026 : bloqué, à revérifier)
-- Déployer sur la prod l'ensemble des migrations + l'Edge Function `admin-users` (voir section 6 et le script SQL de mise à jour prod)
+- ✅ Script SQL de mise à jour prod (`supabase/prod_update_2026-08-23.sql`) exécuté sur la prod (25/08/2026)
+- Déployer l'Edge Function `admin-users` sur la prod (`npx supabase functions deploy admin-users`, voir section 6) — vérifier qu'elle est bien à jour (routes GET/POST/PATCH/DELETE, CORS allowlist, import `esm.sh`)
 - **Configurer sur le VPS** (pas encore fait, cf. sections 6.1 à 6.3) : `TURNSTILE_SECRET` + site key CAPTCHA côté build frontend, politique de mot de passe GoTrue (10 caractères, lettres+chiffres)
 - Configuration HTTPS complète (frontend + API)
 - Code-splitting du bundle frontend (avertissement build : chunk > 500 kB)
