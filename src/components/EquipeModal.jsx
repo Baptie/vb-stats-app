@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { X } from "lucide-react";
 import { POSTES_BASE, posteLabel } from "../lib/postes";
+import { messageErreur } from "../lib/errors";
 
 // Popup de création/édition d'équipe : nommer l'équipe, puis y rattacher des
 // joueurs du club (existants) ou en créer de nouveaux à la volée.
@@ -24,7 +25,7 @@ export default function EquipeModal({ clubId, equipe, onClose }) {
       .eq("club_id", clubId)
       .order("nom")
       .then(({ data, error }) => {
-        if (error) return setError(error.message);
+        if (error) return setError(messageErreur(error.message));
         setClubJoueurs(data ?? []);
       });
   }, [clubId]);
@@ -36,7 +37,7 @@ export default function EquipeModal({ clubId, equipe, onClose }) {
       .select("joueur_id")
       .eq("equipe_id", equipeState.id)
       .then(({ data, error }) => {
-        if (error) return setError(error.message);
+        if (error) return setError(messageErreur(error.message));
         setMemberIds(new Set((data ?? []).map((r) => r.joueur_id)));
       });
   }, [equipeState]);
@@ -53,7 +54,7 @@ export default function EquipeModal({ clubId, equipe, onClose }) {
       .select()
       .single();
     setSaving(false);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(messageErreur(err.message)); return; }
     setEquipeState(data);
   };
 
@@ -68,7 +69,7 @@ export default function EquipeModal({ clubId, equipe, onClose }) {
       .select()
       .single();
     setSaving(false);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(messageErreur(err.message)); return; }
     setEquipeState(data);
   };
 
@@ -78,7 +79,7 @@ export default function EquipeModal({ clubId, equipe, onClose }) {
     const { error: err } = await supabase
       .from("joueurs_equipes")
       .insert({ club_id: clubId, joueur_id: joueurId, equipe_id: equipeState.id });
-    if (err) { setError(err.message); return; }
+    if (err) { setError(messageErreur(err.message)); return; }
     setMemberIds((s) => new Set([...s, joueurId]));
   };
 
@@ -89,7 +90,7 @@ export default function EquipeModal({ clubId, equipe, onClose }) {
       .delete()
       .eq("joueur_id", joueurId)
       .eq("equipe_id", equipeState.id);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(messageErreur(err.message)); return; }
     setMemberIds((s) => { const n = new Set(s); n.delete(joueurId); return n; });
   };
 
@@ -107,13 +108,13 @@ export default function EquipeModal({ clubId, equipe, onClose }) {
       })
       .select()
       .single();
-    if (err) { setError(err.message); setAddingJoueur(false); return; }
+    if (err) { setError(messageErreur(err.message)); setAddingJoueur(false); return; }
 
     const { error: errLink } = await supabase
       .from("joueurs_equipes")
       .insert({ club_id: clubId, joueur_id: data.id, equipe_id: equipeState.id });
     setAddingJoueur(false);
-    if (errLink) { setError(errLink.message); return; }
+    if (errLink) { setError(messageErreur(errLink.message)); return; }
 
     setClubJoueurs((js) => [...js, data].sort((a, b) => a.nom.localeCompare(b.nom)));
     setMemberIds((s) => new Set([...s, data.id]));

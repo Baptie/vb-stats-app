@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { Check, ChevronRight, AlertTriangle } from "lucide-react";
 import { posteLabel } from "../lib/postes";
+import { messageErreur } from "../lib/errors";
 import Court from "../components/Court";
 
 // Ordre fixe des postes sur le terrain autour du passeur (sens de rotation).
@@ -34,7 +35,7 @@ export default function Preparation({ profile, onMatchStarted }) {
       .select("id, nom")
       .order("nom")
       .then(({ data, error }) => {
-        if (error) return setError(error.message);
+        if (error) return setError(messageErreur(error.message));
         setEquipes(data);
         if (selectionnerPremiere && data?.length) setEquipeId(data[0].id);
       });
@@ -55,7 +56,7 @@ export default function Preparation({ profile, onMatchStarted }) {
       .eq("actif", true)
       .order("numero_maillot")
       .then(({ data, error }) => {
-        if (error) return setError(error.message);
+        if (error) return setError(messageErreur(error.message));
         setJoueurs(data);
         // Les 6 premiers cochés par défaut comme titulaires
         const t = {};
@@ -113,7 +114,7 @@ export default function Preparation({ profile, onMatchStarted }) {
       .select()
       .single();
 
-    if (errMatch) { setError(errMatch.message); setSaving(false); return; }
+    if (errMatch) { setError(messageErreur(errMatch.message)); setSaving(false); return; }
 
     const { data: set, error: errSet } = await supabase
       .from("sets")
@@ -121,7 +122,7 @@ export default function Preparation({ profile, onMatchStarted }) {
       .select()
       .single();
 
-    if (errSet) { setError(errSet.message); setSaving(false); return; }
+    if (errSet) { setError(messageErreur(errSet.message)); setSaving(false); return; }
 
     const rotationsRows = POSTES_ROTATION.map((p) => ({
       club_id: profile.club_id,
@@ -131,7 +132,7 @@ export default function Preparation({ profile, onMatchStarted }) {
       joueur_id: p.key === "central_arriere" && utiliserLibero ? liberoId : posteAssignments[p.key],
     }));
     const { error: errRot } = await supabase.from("rotations").insert(rotationsRows);
-    if (errRot) { setError(errRot.message); setSaving(false); return; }
+    if (errRot) { setError(messageErreur(errRot.message)); setSaving(false); return; }
 
     setSaving(false);
     onMatchStarted({ matchId: match.id, setId: set.id });

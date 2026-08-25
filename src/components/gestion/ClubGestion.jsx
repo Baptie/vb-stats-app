@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { Plus, Pencil, ArrowLeft, Trash2 } from "lucide-react";
 import { POSTES_BASE, posteLabel } from "../../lib/postes";
+import { messageErreur } from "../../lib/errors";
 import EquipeModal from "../EquipeModal";
 
 const ROLES = [
@@ -32,7 +33,7 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
       .select("id, nom")
       .eq("club_id", clubId)
       .order("nom")
-      .then(({ data, error }) => (error ? setError(error.message) : setEquipes(data)));
+      .then(({ data, error }) => (error ? setError(messageErreur(error.message)) : setEquipes(data)));
   };
 
   const chargerJoueurs = () => {
@@ -41,7 +42,7 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
       .select("id, nom, numero_maillot, poste, actif")
       .eq("club_id", clubId)
       .order("nom")
-      .then(({ data, error }) => (error ? setError(error.message) : setJoueurs(data)));
+      .then(({ data, error }) => (error ? setError(messageErreur(error.message)) : setJoueurs(data)));
   };
 
   const chargerMembres = () => {
@@ -51,7 +52,7 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
       .select("id, nom, role, joueur_id, coachs_equipes(equipe_id)")
       .eq("club_id", clubId)
       .order("nom")
-      .then(({ data, error }) => (error ? setError(error.message) : setMembres(data)));
+      .then(({ data, error }) => (error ? setError(messageErreur(error.message)) : setMembres(data)));
   };
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
   const sauverJoueur = async (id, patch) => {
     setError(null);
     const { data, error: err } = await supabase.from("joueurs").update(patch).eq("id", id).select().single();
-    if (err) { setError(err.message); return; }
+    if (err) { setError(messageErreur(err.message)); return; }
     setJoueurs((js) => js.map((j) => (j.id === id ? data : j)));
   };
 
@@ -86,7 +87,7 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
       })
       .select()
       .single();
-    if (err) { setError(err.message); return; }
+    if (err) { setError(messageErreur(err.message)); return; }
     setJoueurs((js) => [...js, data].sort((a, b) => a.nom.localeCompare(b.nom)));
     setNouveauJoueur(null);
   };
@@ -101,7 +102,7 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
       .select()
       .single();
     if (err) {
-      setError(err.message.includes("profiles_un_gerant_par_club") ? "Ce club a déjà un gérant — retire d'abord l'ancien." : err.message);
+      setError(messageErreur(err.message));
       return;
     }
 
@@ -119,10 +120,34 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
     setMembres((ms) => ms.map((m) => (m.id === id ? { ...data, coachs_equipes: [...apres].map((equipe_id) => ({ equipe_id })) } : m)));
   };
 
+  const anonymiserJoueur = async (id) => {
+    setError(null);
+    // Droit à l'effacement (RGPD) : rotations/actions référencent joueur_id
+    // sans cascade de suppression (intégrité des stats historiques), donc
+    // une ligne "joueurs" avec des matchs joués ne peut jamais être DELETE.
+    // On anonymise à la place : le nom identifiant disparaît, les stats
+    // agrégées (poste, zones, résultats) restent exploitables sans lien à
+    // la personne.
+    const { data, error: err } = await supabase
+      .from("joueurs")
+      .update({ nom: "Joueur anonymisé", actif: false })
+      .eq("id", id)
+      .select()
+      .single();
+    if (err) { setError(messageErreur(err.message)); return; }
+    setJoueurs((js) => js.map((j) => (j.id === id ? data : j)));
+  };
+
   const supprimerClub = async () => {
     setError(null);
     const { error: err } = await supabase.from("clubs").delete().eq("id", clubId);
-    if (err) { setError(err.message); return; }
+    if (err) { setError(messageErreur(err.message)); return; }
+    // La suppression du club cascade sur "profiles" (club_id NOT NULL), mais
+    // pas sur "auth.users" : sans ce nettoyage, les comptes des membres
+    // deviennent des comptes fantômes (login valide, plus aucun profil).
+    for (const m of membres) {
+      await supabase.functions.invoke("admin-users", { method: "DELETE", body: { id: m.id } });
+    }
     onClubSupprime?.();
   };
 
@@ -145,7 +170,9 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
             </button>
           ) : (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-ink-muted">Supprimer définitivement ?</span>
+              <span className="text-ink-muted">
+                Supprimer définitivement{membres.length > 0 ? ` (+ ${membres.length} compte${membres.length > 1 ? "s" : ""} utilisateur${membres.length > 1 ? "s" : ""})` : ""} ?
+              </span>
               <button onClick={supprimerClub} className="font-semibold text-white px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-500 transition-colors">Oui</button>
               <button onClick={() => setConfirmerSuppressionClub(false)} className="text-ink-muted hover:text-ink-text px-2.5 py-1 transition-colors">Annuler</button>
             </div>
@@ -270,6 +297,7 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
                   <JoueurEditRow
                     joueur={j}
                     onSave={(patch) => { sauverJoueur(j.id, patch); setEditingJoueurId(null); }}
+                    onAnonymiser={() => { anonymiserJoueur(j.id); setEditingJoueurId(null); }}
                     onCancel={() => setEditingJoueurId(null)}
                   />
                 ) : (
@@ -295,11 +323,12 @@ export default function ClubGestion({ clubId, clubNom, profile, surAdmin, onReto
   );
 }
 
-function JoueurEditRow({ joueur, onSave, onCancel }) {
+function JoueurEditRow({ joueur, onSave, onAnonymiser, onCancel }) {
   const [nom, setNom] = useState(joueur.nom);
   const [numero, setNumero] = useState(String(joueur.numero_maillot));
   const [poste, setPoste] = useState(joueur.poste ?? POSTES_BASE[0].value);
   const [actif, setActif] = useState(joueur.actif);
+  const [confirmerAnonymisation, setConfirmerAnonymisation] = useState(false);
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-2 py-2 rounded bg-ink-surface2">
@@ -313,16 +342,34 @@ function JoueurEditRow({ joueur, onSave, onCancel }) {
       <label className="flex items-center gap-1 text-xs text-ink-muted">
         <input type="checkbox" checked={actif} onChange={(e) => setActif(e.target.checked)} /> Actif
       </label>
-      <div className="flex gap-1 ml-auto">
-        <button type="button" onClick={onCancel} className="text-xs text-ink-muted hover:text-ink-text px-2 py-1 transition-colors">Annuler</button>
-        <button
-          type="button"
-          onClick={() => onSave({ nom: nom.trim(), numero_maillot: Number(numero), poste, actif })}
-          disabled={!nom.trim() || !numero}
-          className="text-xs font-semibold px-3 py-1 rounded-md disabled:opacity-50 bg-accent hover:bg-accent-hover text-[#04202a] transition-colors"
-        >
-          Enregistrer
-        </button>
+      <div className="flex items-center gap-1 ml-auto">
+        {confirmerAnonymisation ? (
+          <>
+            <span className="text-[11px] text-ink-muted">Effacer le nom définitivement ?</span>
+            <button type="button" onClick={onAnonymiser} className="text-xs font-semibold text-white px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-500 transition-colors">Oui</button>
+            <button type="button" onClick={() => setConfirmerAnonymisation(false)} className="text-xs text-ink-muted hover:text-ink-text px-1">Annuler</button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmerAnonymisation(true)}
+              title="Anonymiser (droit à l'effacement RGPD) — irréversible"
+              className="text-[11px] text-ink-faint hover:text-red-400 transition-colors"
+            >
+              Anonymiser
+            </button>
+            <button type="button" onClick={onCancel} className="text-xs text-ink-muted hover:text-ink-text px-2 py-1 transition-colors">Annuler</button>
+            <button
+              type="button"
+              onClick={() => onSave({ nom: nom.trim(), numero_maillot: Number(numero), poste, actif })}
+              disabled={!nom.trim() || !numero}
+              className="text-xs font-semibold px-3 py-1 rounded-md disabled:opacity-50 bg-accent hover:bg-accent-hover text-[#04202a] transition-colors"
+            >
+              Enregistrer
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

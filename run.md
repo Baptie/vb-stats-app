@@ -1,6 +1,6 @@
 # Fiche MCO — Application vb-stats (statistiques volley-ball)
 
-*Dernière mise à jour : 23/08/2026 — v1.0*
+*Dernière mise à jour : 25/08/2026 — v1.1*
 
 > Cette fiche recense les informations essentielles pour maintenir en condition opérationnelle (MCO) l'application. Les identifiants et mots de passe ne figurent volontairement pas dans ce document — ils doivent être stockés dans un gestionnaire de secrets (coffre-fort type Bitwarden/1Password, ou secrets GitHub Actions).
 
@@ -103,6 +103,7 @@ npx supabase start
 # `supabase start`, ou `npx supabase status`)
 cp .env.example .env
 # → renseigner les URLs Supabase (avec http:// ou https:// obligatoirement)
+# → renseigner VITE_TURNSTILE_SITE_KEY et TURNSTILE_SECRET (voir section 6.2)
 
 # Lancer le serveur de dev Vite
 npm run dev
@@ -203,6 +204,52 @@ Isolation vérifiée par tests RLS directs (simulation `SET ROLE authenticated`
 + `request.jwt.claims`) : un gérant ne voit jamais un autre club, un coach ou
 un joueur ne voient que les équipes auxquelles ils sont rattachés.
 
+### 6.1 Authentification — identifiant classique, pas d'email réel
+
+L'app n'utilise **jamais** de vraie adresse email pour les nouveaux comptes.
+Supabase Auth exige un champ email en interne, donc chaque identifiant
+(`jdupont`, saisi sans `@`) est transformé en email synthétique non-délivrable
+`jdupont@vbstats.invalid` (`.invalid` = TLD réservé par la RFC 2606,
+garanti jamais un vrai domaine). Ce mapping vit des deux côtés :
+- Frontend : `src/pages/Login.jsx` (fonction `emailDeIdentifiant`)
+- Edge Function admin : `supabase/functions/admin-users/index.ts`
+
+Conséquence directe : **le "mot de passe oublié" par email est impossible**
+(l'adresse n'existe pas réellement). À la place :
+- Un admin peut réinitialiser le mot de passe de n'importe quel compte depuis
+  Gestion → Tous les utilisateurs → icône clé (🔑) — appelle la route `PATCH`
+  de l'Edge Function `admin-users`.
+- Les comptes historiques créés avec une vraie adresse (ex. le tout premier
+  compte admin) continuent de fonctionner tels quels : si l'identifiant tapé
+  contient `@`, il est utilisé directement comme email de connexion.
+
+**Inscription libre** : un visiteur peut créer un compte (`Login.jsx`, mode
+"Créer un compte") sans qu'aucun club/rôle ne lui soit attribué automatiquement
+(`profiles.club_id` est `NOT NULL`, impossible de deviner l'affectation). Le
+compte reste "en attente" jusqu'à ce qu'un admin lui attribue un club et un
+rôle depuis Gestion → Tous les utilisateurs → section "Comptes en attente".
+
+### 6.2 CAPTCHA (Cloudflare Turnstile)
+
+Activé sur connexion/inscription pour limiter le spam de comptes et le
+brute-force. Deux clés, jamais commitées :
+- `VITE_TURNSTILE_SITE_KEY` (publique, `.env`) — affichée côté client.
+- `TURNSTILE_SECRET` (`.env`, lue par `supabase/config.toml` via
+  `env(TURNSTILE_SECRET)`) — vérifiée côté serveur par GoTrue.
+
+**⚠️ En prod**, ces deux variables doivent être configurées séparément sur le
+VPS (le `.env` local ne s'applique qu'au dev) : la site key dans le build
+frontend (variable d'env au moment du `npm run build` en CI), la secret key
+dans l'environnement du conteneur `auth` (GoTrue) du docker-compose.
+
+### 6.3 Politique de mot de passe
+
+10 caractères minimum, lettres + chiffres exigés (`config.toml` local ET
+configuration GoTrue équivalente à répliquer sur le VPS en prod — variables
+`GOTRUE_PASSWORD_MIN_LENGTH` / `GOTRUE_PASSWORD_REQUIRED_CHARACTERS` si le
+docker-compose self-hosted les expose, sinon passer par le fichier de config
+GoTrue monté sur le conteneur).
+
 ---
 
 ## 7. Points de vigilance / bonnes pratiques retenues
@@ -220,7 +267,10 @@ un joueur ne voient que les équipes auxquelles ils sont rattachés.
 
 | Écran / fonctionnalité | État |
 |---|---|
-| Authentification (connexion + inscription libre en attente de validation admin) | ✅ Fonctionnelle |
+| Authentification (identifiant classique, inscription libre en attente de validation admin, CAPTCHA Turnstile) | ✅ Fonctionnelle |
+| Réinitialisation de mot de passe par un admin (pas de "mot de passe oublié" self-service, cf. section 6.1) | ✅ Fonctionnelle |
+| Messages d'erreur traduits en français compréhensible (`src/lib/errors.js`) | ✅ Fonctionnelle |
+| Pages légales (mentions légales + confidentialité, cadre SaaS multi-club) | ✅ Fonctionnelle |
 | Préparation de match (rotation, postes, libéro) | ✅ Fonctionnelle |
 | Saisie live (offline-first via Dexie.js, sync idempotente, remplacements, multi-sets) | ✅ Fonctionnelle |
 | Analyse post-match (heatmaps par poste/zone, classements joueurs, efficacité par fondamental) | ✅ Fonctionnelle |
@@ -231,6 +281,7 @@ un joueur ne voient que les équipes auxquelles ils sont rattachés.
 **Chantiers en cours / à venir :**
 - Résoudre le blocage SSH/CI-CD → premier déploiement automatisé réussi (statut au 18/08/2026 : bloqué, à revérifier)
 - Déployer sur la prod l'ensemble des migrations + l'Edge Function `admin-users` (voir section 6 et le script SQL de mise à jour prod)
+- **Configurer sur le VPS** (pas encore fait, cf. sections 6.1 à 6.3) : `TURNSTILE_SECRET` + site key CAPTCHA côté build frontend, politique de mot de passe GoTrue (10 caractères, lettres+chiffres)
 - Configuration HTTPS complète (frontend + API)
 - Code-splitting du bundle frontend (avertissement build : chunk > 500 kB)
 

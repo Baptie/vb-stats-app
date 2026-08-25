@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { Pencil } from "lucide-react";
+import { messageErreur } from "../../lib/errors";
 
 // Panel admin "Tous les clubs" : une ligne par club avec son gérant et ses
 // effectifs, un crayon pour aller gérer ce club (ClubGestion, identique à la
@@ -15,8 +16,8 @@ export default function ClubsAdmin({ onSelectClub }) {
       supabase.from("clubs").select("id, nom, equipes(count), joueurs(count)").order("nom"),
       supabase.from("profiles").select("club_id, nom").eq("role", "gerant"),
     ]).then(([clubsRes, gerantsRes]) => {
-      if (clubsRes.error) { setError(clubsRes.error.message); setLoading(false); return; }
-      if (gerantsRes.error) { setError(gerantsRes.error.message); setLoading(false); return; }
+      if (clubsRes.error) { setError(messageErreur(clubsRes.error.message)); setLoading(false); return; }
+      if (gerantsRes.error) { setError(messageErreur(gerantsRes.error.message)); setLoading(false); return; }
       const gerantParClub = Object.fromEntries((gerantsRes.data ?? []).map((g) => [g.club_id, g.nom]));
       setClubs(
         (clubsRes.data ?? []).map((c) => ({

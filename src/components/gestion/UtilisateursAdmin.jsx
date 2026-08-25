@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Eye, EyeOff, Key } from "lucide-react";
+import { messageErreur } from "../../lib/errors";
 
 const ROLES = [
   { value: "admin", label: "Admin" },
@@ -26,6 +27,10 @@ export default function UtilisateursAdmin() {
   const [creation, setCreation] = useState(false);
   const [enAttente, setEnAttente] = useState([]);
   const [attribuantId, setAttribuantId] = useState(null);
+  const [identifiants, setIdentifiants] = useState({});
+  const [motDePasseVisible, setMotDePasseVisible] = useState(false);
+  const [reinitId, setReinitId] = useState(null);
+  const [reinitialisation, setReinitialisation] = useState(false);
 
   const chargerTout = () => {
     setLoading(true);
@@ -36,7 +41,7 @@ export default function UtilisateursAdmin() {
       supabase.from("profiles").select("id, nom, role, club_id, joueur_id, coachs_equipes(equipe_id)").order("nom"),
     ]).then(([clubsRes, equipesRes, joueursRes, membresRes]) => {
       const err = clubsRes.error || equipesRes.error || joueursRes.error || membresRes.error;
-      if (err) { setError(err.message); setLoading(false); return; }
+      if (err) { setError(messageErreur(err.message)); setLoading(false); return; }
       setClubs(clubsRes.data ?? []);
       setEquipes(equipesRes.data ?? []);
       setJoueurs(joueursRes.data ?? []);
@@ -49,6 +54,7 @@ export default function UtilisateursAdmin() {
     const { data, error: err } = await supabase.functions.invoke("admin-users", { method: "GET" });
     if (err) { setError(await messageErreurFonction(err)); return; }
     setEnAttente(data?.comptes ?? []);
+    setIdentifiants(data?.identifiants ?? {});
   };
 
   useEffect(() => { chargerTout(); chargerEnAttente(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,17 +67,17 @@ export default function UtilisateursAdmin() {
   // error.context pour afficher le vrai message ("Champs manquants", etc.).
   const messageErreurFonction = async (err) => {
     const body = await err?.context?.json?.().catch(() => null);
-    return body?.error ?? err?.message ?? "Erreur inconnue.";
+    return messageErreur(body?.error ?? err?.message ?? "Erreur inconnue.");
   };
 
   const creerUtilisateur = async () => {
     setError(null);
-    if (!nouveau.email.trim() || !nouveau.password || !nouveau.nom.trim() || !nouveau.club_id) return;
+    if (!nouveau.username.trim() || !nouveau.password || !nouveau.nom.trim() || !nouveau.club_id) return;
     setCreation(true);
     const { error: err } = await supabase.functions.invoke("admin-users", {
       method: "POST",
       body: {
-        email: nouveau.email.trim(),
+        username: nouveau.username.trim(),
         password: nouveau.password,
         nom: nouveau.nom.trim(),
         club_id: nouveau.club_id,
@@ -93,7 +99,7 @@ export default function UtilisateursAdmin() {
       .select()
       .single();
     if (err) {
-      setError(err.message.includes("profiles_un_gerant_par_club") ? "Ce club a déjà un gérant — retire d'abord l'ancien." : err.message);
+      setError(messageErreur(err.message));
       return;
     }
     setEnAttente((c) => c.filter((x) => x.id !== id));
@@ -108,6 +114,15 @@ export default function UtilisateursAdmin() {
     setEnAttente((c) => c.filter((x) => x.id !== id));
   };
 
+  const reinitialiserMotDePasse = async (id, password) => {
+    setError(null);
+    setReinitialisation(true);
+    const { error: err } = await supabase.functions.invoke("admin-users", { method: "PATCH", body: { id, password } });
+    setReinitialisation(false);
+    if (err) { setError(await messageErreurFonction(err)); return; }
+    setReinitId(null);
+  };
+
   const supprimerUtilisateur = async (id) => {
     setError(null);
     const { error: err } = await supabase.functions.invoke("admin-users", { method: "DELETE", body: { id } });
@@ -120,7 +135,7 @@ export default function UtilisateursAdmin() {
     setError(null);
     const { data, error: err } = await supabase.from("profiles").update(patch).eq("id", id).select().single();
     if (err) {
-      setError(err.message.includes("profiles_un_gerant_par_club") ? "Ce club a déjà un gérant — retire d'abord l'ancien." : err.message);
+      setError(messageErreur(err.message));
       return;
     }
     await supabase.from("coachs_equipes").delete().eq("profile_id", id);
@@ -153,7 +168,7 @@ export default function UtilisateursAdmin() {
                   />
                 ) : (
                   <div className="flex items-center justify-between text-sm px-2 py-1.5 rounded hover:bg-ink-surface2 transition-colors">
-                    <span className="text-ink-text">{c.email}</span>
+                    <span className="text-ink-text">{c.username}</span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -179,7 +194,7 @@ export default function UtilisateursAdmin() {
         <p className="text-[10px] uppercase tracking-wide text-ink-muted">Tous les utilisateurs</p>
         <button
           type="button"
-          onClick={() => setNouveau({ email: "", password: "", nom: "", club_id: clubs[0]?.id ?? "", role: "joueur", joueur_id: "" })}
+          onClick={() => setNouveau({ username: "", password: "", nom: "", club_id: clubs[0]?.id ?? "", role: "joueur", joueur_id: "" })}
           className="text-ink-muted hover:text-accent transition-colors"
         >
           <Plus size={15} />
@@ -190,19 +205,30 @@ export default function UtilisateursAdmin() {
         <div className="flex flex-col gap-2 mb-3 pb-3 border-b border-ink-border animate-fadeIn">
           <div className="flex flex-wrap gap-2">
             <input
-              value={nouveau.email}
-              onChange={(e) => setNouveau((n) => ({ ...n, email: e.target.value }))}
-              placeholder="Email"
-              type="email"
+              value={nouveau.username}
+              onChange={(e) => setNouveau((n) => ({ ...n, username: e.target.value }))}
+              placeholder="Identifiant"
+              type="text"
               className="flex-1 min-w-[140px] px-2 py-1.5 bg-ink-surface2 border border-ink-border rounded-md text-sm text-ink-text"
             />
-            <input
-              value={nouveau.password}
-              onChange={(e) => setNouveau((n) => ({ ...n, password: e.target.value }))}
-              placeholder="Mot de passe"
-              type="text"
-              className="flex-1 min-w-[100px] px-2 py-1.5 bg-ink-surface2 border border-ink-border rounded-md text-sm text-ink-text"
-            />
+            <div className="relative flex-1 min-w-[100px]">
+              <input
+                value={nouveau.password}
+                onChange={(e) => setNouveau((n) => ({ ...n, password: e.target.value }))}
+                placeholder="Mot de passe"
+                type={motDePasseVisible ? "text" : "password"}
+                minLength={10}
+                className="w-full px-2 py-1.5 pr-8 bg-ink-surface2 border border-ink-border rounded-md text-sm text-ink-text"
+              />
+              <button
+                type="button"
+                onClick={() => setMotDePasseVisible((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink-text transition-colors"
+                title={motDePasseVisible ? "Masquer" : "Afficher"}
+              >
+                {motDePasseVisible ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <input
@@ -243,7 +269,7 @@ export default function UtilisateursAdmin() {
             <button
               type="button"
               onClick={creerUtilisateur}
-              disabled={creation || !nouveau.email.trim() || !nouveau.password || !nouveau.nom.trim() || !nouveau.club_id}
+              disabled={creation || !nouveau.username.trim() || !nouveau.password || !nouveau.nom.trim() || !nouveau.club_id}
               className="px-3 py-1.5 rounded-md text-sm font-semibold bg-accent hover:bg-accent-hover text-[#04202a] transition-colors disabled:opacity-50"
             >
               {creation ? "Création..." : "Créer le compte"}
@@ -268,10 +294,18 @@ export default function UtilisateursAdmin() {
                 onSave={(patch, equipesCoachees) => sauverUtilisateur(m.id, patch, equipesCoachees)}
                 onCancel={() => setEditingId(null)}
               />
+            ) : reinitId === m.id ? (
+              <ReinitialisationRow
+                utilisateur={m}
+                loading={reinitialisation}
+                onSave={(password) => reinitialiserMotDePasse(m.id, password)}
+                onCancel={() => setReinitId(null)}
+              />
             ) : (
               <div className="flex items-center justify-between text-sm px-2 py-1.5 rounded hover:bg-ink-surface2 transition-colors">
                 <div>
                   <span className="text-ink-text">{m.nom}</span>
+                  {identifiants[m.id] && <span className="text-[11px] text-ink-faint"> ({identifiants[m.id]})</span>}
                   <div className="text-[11px] text-ink-muted">
                     {clubNom(m.club_id)} · {ROLES.find((r) => r.value === m.role)?.label ?? m.role}
                     {m.role === "joueur" && joueurs.find((j) => j.id === m.joueur_id) && ` — ${joueurs.find((j) => j.id === m.joueur_id).nom}`}
@@ -286,6 +320,9 @@ export default function UtilisateursAdmin() {
                     </>
                   ) : (
                     <>
+                      <button type="button" onClick={() => setReinitId(m.id)} title="Réinitialiser le mot de passe" className="text-ink-faint hover:text-accent transition-colors">
+                        <Key size={13} />
+                      </button>
                       <button type="button" onClick={() => setEditingId(m.id)} className="text-ink-faint hover:text-ink-text transition-colors">
                         <Pencil size={13} />
                       </button>
@@ -305,6 +342,46 @@ export default function UtilisateursAdmin() {
   );
 }
 
+function ReinitialisationRow({ utilisateur, loading, onSave, onCancel }) {
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-2 py-2 rounded bg-ink-surface2">
+      <span className="text-sm text-ink-text min-w-[100px]">{utilisateur.nom}</span>
+      <div className="relative flex-1 min-w-[140px]">
+        <input
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Nouveau mot de passe"
+          type={visible ? "text" : "password"}
+          minLength={10}
+          className="w-full px-2 py-1 pr-8 bg-ink-surface border border-ink-border rounded-md text-sm text-ink-text"
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink-text transition-colors"
+          title={visible ? "Masquer" : "Afficher"}
+        >
+          {visible ? <EyeOff size={13} /> : <Eye size={13} />}
+        </button>
+      </div>
+      <div className="flex gap-1 ml-auto">
+        <button type="button" onClick={onCancel} className="text-xs text-ink-muted hover:text-ink-text px-2 py-1 transition-colors">Annuler</button>
+        <button
+          type="button"
+          onClick={() => onSave(password)}
+          disabled={loading || password.length < 10}
+          className="text-xs font-semibold px-3 py-1 rounded-md disabled:opacity-50 bg-accent hover:bg-accent-hover text-[#04202a] transition-colors"
+        >
+          {loading ? "..." : "Réinitialiser"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AttributionRow({ compte, clubs, joueurs, onSave, onCancel }) {
   const [nom, setNom] = useState("");
   const [clubId, setClubId] = useState(clubs[0]?.id ?? "");
@@ -315,7 +392,7 @@ function AttributionRow({ compte, clubs, joueurs, onSave, onCancel }) {
 
   return (
     <div className="flex flex-col gap-2 px-2 py-2 rounded bg-ink-surface2">
-      <span className="text-[11px] text-ink-muted">{compte.email}</span>
+      <span className="text-[11px] text-ink-muted">{compte.username}</span>
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={nom}

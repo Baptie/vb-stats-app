@@ -5,10 +5,11 @@ import Preparation from "./pages/Preparation";
 import SaisieLive from "./pages/SaisieLive";
 import Analyse from "./pages/Analyse";
 import Gestion from "./pages/Gestion";
+import Legal from "./pages/Legal";
 import { useSyncLoop } from "./lib/sync";
 import { ListChecks, Grid3x3, BarChart2, Settings, LogOut } from "lucide-react";
 
-const APP_VERSION = "1.0";
+const APP_VERSION = "1.1";
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -17,6 +18,7 @@ export default function App() {
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [tab, setTab] = useState("Préparation");
   const [currentMatch, setCurrentMatch] = useState(null);
+  const [pageLegale, setPageLegale] = useState(null);
 
   useSyncLoop();
 
@@ -184,11 +186,17 @@ export default function App() {
             <LogOut size={14} />
             Déconnexion
           </button>
-          <p className="text-[10px] text-ink-faint pt-3">
-            v{APP_VERSION} · Baptiste CARON · {new Date().getFullYear()}
-          </p>
+          <button
+            type="button"
+            onClick={() => setPageLegale("confidentialite")}
+            className="text-[10px] text-ink-faint hover:text-ink-muted transition-colors text-left pt-3"
+          >
+            v{APP_VERSION} · Baptiste CARON · {new Date().getFullYear()} · Confidentialité
+          </button>
         </div>
       </div>
+
+      {pageLegale && <Legal initialTab={pageLegale} onClose={() => setPageLegale(null)} />}
 
       <main className="lg:flex-1 lg:min-w-0">
         <div className="max-w-md mx-auto pb-16 px-4 lg:max-w-6xl lg:mx-0 lg:px-10 lg:py-10 lg:pb-10">
