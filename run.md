@@ -185,13 +185,26 @@ jour prod part du principe que le schéma de base existe déjà et n'applique
 que les migrations postérieures.
 
 **Edge Function `admin-users`** (`supabase/functions/admin-users/`) : gère la
-création/suppression de comptes et la liste des comptes en attente
-d'attribution depuis le panel admin. Nécessite la clé `service_role` (jamais
-exposée au client) — fournie automatiquement à l'exécution par Supabase, pas
-besoin de la configurer manuellement. À déployer séparément du frontend :
+création/suppression/réinitialisation de mot de passe des comptes et la liste
+des comptes en attente d'attribution depuis le panel admin. Nécessite la clé
+`service_role` (jamais exposée au client) — fournie automatiquement à
+l'exécution par Supabase, pas besoin de la configurer manuellement.
+
+⚠️ **Le projet est en self-hosted (Docker Compose sur le VPS), pas sur
+Supabase Cloud** — la commande `supabase functions deploy` (qui cible un
+projet hébergé via `--project-ref`) ne s'applique donc **pas** ici. La CI/CD
+(section 5) ne déploie que le frontend statique ; l'Edge Function doit être
+copiée manuellement sur le VPS puis rechargée :
 
 ```bash
-npx supabase functions deploy admin-users --project-ref <ref-du-projet>
+# Depuis la machine locale (dans le repo)
+scp -r supabase/functions/admin-users bcaron@<ip-du-vps>:~/supabase/docker/volumes/functions/
+
+# Sur le VPS
+ssh bcaron@<ip-du-vps>
+cd ~/supabase/docker
+docker compose restart functions   # nom du service à vérifier avec `docker compose ps` (functions ou edge-runtime selon la version)
+docker compose logs functions --tail 50   # vérifier l'absence d'erreur de boot
 ```
 
 **Rôles applicatifs** (table `profiles.role`, contrainte CHECK) :
@@ -281,7 +294,7 @@ GoTrue monté sur le conteneur).
 **Chantiers en cours / à venir :**
 - Résoudre le blocage SSH/CI-CD → premier déploiement automatisé réussi (statut au 18/08/2026 : bloqué, à revérifier)
 - ✅ Script SQL de mise à jour prod (`supabase/prod_update_2026-08-23.sql`) exécuté sur la prod (25/08/2026)
-- Déployer l'Edge Function `admin-users` sur la prod (`npx supabase functions deploy admin-users`, voir section 6) — vérifier qu'elle est bien à jour (routes GET/POST/PATCH/DELETE, CORS allowlist, import `esm.sh`)
+- Déployer l'Edge Function `admin-users` sur la prod (copie manuelle + restart du conteneur, voir section 6 — pas de `supabase functions deploy`, projet self-hosted) — vérifier qu'elle est bien à jour (routes GET/POST/PATCH/DELETE, CORS allowlist, import `esm.sh`)
 - **Configurer sur le VPS** (pas encore fait, cf. sections 6.1 à 6.3) : `TURNSTILE_SECRET` + site key CAPTCHA côté build frontend, politique de mot de passe GoTrue (10 caractères, lettres+chiffres)
 - Configuration HTTPS complète (frontend + API)
 - Code-splitting du bundle frontend (avertissement build : chunk > 500 kB)
